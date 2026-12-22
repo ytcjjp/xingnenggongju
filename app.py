@@ -1,5 +1,6 @@
 """Windows WebView2 shell. Only explicit user requests touch a device."""
 import ctypes
+import json
 import os
 from pathlib import Path
 import re
@@ -10,12 +11,13 @@ import time
 import traceback
 import webbrowser
 
+import adb_service
 import android_probe
 from recorder import DemoProbe, Recording, folder_for, history, recover, save_json
 from report import METRICS
 
 TITLE = "喵黑白手作性能测试工具箱"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 ASSETS = Path(__file__).resolve().parent
 HOME = Path(sys.executable).parent if getattr(sys, "frozen", False) else ASSETS
 LINKS = {
@@ -51,8 +53,22 @@ def report_root():
     raise OSError("没有可写的报告目录，请把工具移到有写入权限的文件夹。")
 
 
+def android_preference():
+    path = HOME / "android-device.local.json"
+    try:
+        opts = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(opts, dict) or not isinstance(opts.get("serial"), str) or not adb_service.SERIAL.fullmatch(opts["serial"]):
+            raise ValueError
+        return opts
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return {"error": "本地设备配置无效。请核对 EXE 旁的 android-device.local.json，已暂停 Android 扫描。"}
+
+
 class Bridge:
-    def __init__(self, root, offline=False):
+    def __init__(self, root, offline=False, preference=None):
+        self._pin = {} if offline else (preference or {})
         self._root = root
         self._guard = threading.Lock()
         self._rec = None
@@ -62,12 +78,6 @@ class Bridge:
 
     def _busy(self):
         return self._rec and not self._rec.done.is_set()
-
-    def _android(self):
-        path = adb_path()
-        if not path:
-            raise RuntimeError("未找到 adb.exe。请从使用指南下载 Platform-Tools，将解压后的 platform-tools 文件夹放在 EXE 旁。")
-        return path
 
     def _device(self, platform, serial):
         item = self._devices.get((platform, serial))
@@ -94,10 +104,11 @@ class Bridge:
                     raise RuntimeError("离线验证模式禁止真机访问")
                 device = self._device(platform, serial)
                 model, version = device["name"], device.get("version", "")
-                if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,254}", app_id):
+                if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,254}", app_id) and not (
+                        platform == "Android" and re.fullmatch(r"com\.tencent\.mm:appbrand[0-9]{1,3}", app_id)):
                     raise ValueError("请选择应用或输入正确的包名 / Bundle ID")
                 if platform == "Android":
-                    adb = self._android()
+                    adb = device.get("adb_port") or adb_path()
                     factory = lambda: android_probe.Probe(adb, serial, app_id)
                     shot = lambda: android_probe.screenshot(adb, serial)
                 else:
@@ -115,7 +126,9 @@ class Bridge:
     def _request(self, action, data):
         run = self._rec
         if action == "info":
-            return dict(root=str(self._root), version=VERSION, adb=adb_path(), metrics=METRICS)
+            return dict(root=str(self._root), version=VERSION, adb=adb_path(), metrics=METRICS,
+                        pinned=self._pin.get("name", "指定手机") if self._pin.get("serial") else "",
+                        auto_connect=bool(self._pin.get("serial") and self._pin.get("auto_connect") is True))
         if action == "status":
             return run.view() if run else {"state": "idle"}
         if action == "start":
@@ -134,17 +147,28 @@ class Bridge:
                 if platform == "iOS":
                     import ios_probe
                 if action == "devices":
-                    items = (android_probe.devices(self._android()) if platform == "Android"
-                             else ios_probe.devices())
+                    self._devices = {}
+                    if platform == "Android":
+                        if self._pin.get("error"):
+                            raise ValueError(self._pin["error"])
+                        pin = self._pin.get("serial", "")
+                        items = android_probe.devices(adb_path(), pin)
+                        if pin:
+                            items = [d for d in items if d["id"] == pin]
+                    else:
+                        items = ios_probe.devices()
                     self._devices = {(platform, d["id"]): d for d in items}
                     return items
-                self._device(platform, serial)
+                device = self._device(platform, serial)
                 if action == "mount":
                     if platform != "iOS" or data.get("confirmed") is not True:
                         raise ValueError("请确认准备 iOS 开发者镜像")
                     return ios_probe.mount(serial)
-                return (android_probe.apps(self._android(), serial) if platform == "Android"
-                        else ios_probe.apps(serial))
+                if platform == "Android":
+                    if not device.get("version") and device.get("adb_port"):
+                        android_probe.describe(device)
+                    return android_probe.apps(device.get("adb_port") or adb_path(), serial)
+                return ios_probe.apps(serial)
             finally:
                 self._preparing = False
         if action in ("pause", "resume", "mark", "stop", "shot"):
@@ -237,7 +261,7 @@ def main():
         test_dir.mkdir(exist_ok=True, parents=True)
         api = Bridge(test_dir, offline=True)
     else:
-        api = Bridge(report_root())
+        api = Bridge(report_root(), preference=android_preference())
     if test:
         import ios_probe
         assert ios_probe.check_dependencies()

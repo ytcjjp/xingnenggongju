@@ -413,9 +413,16 @@ for(const k of present){
 $('reason').textContent=(meta.tool_version?'工具版本 '+meta.tool_version+' · ':'')+'设定间隔 '+fmt(meta.interval,3)+' s · 全程 '+rows.length+' 个采样点'+(meta.reason?' · '+meta.reason:'');
 const unique=k=>Array.from(new Set(rows.map(r=>r[k]).filter(Boolean)));
 $('source').textContent='数据来源：'+(unique('source').join('、')||'未记录')+'。';
-$('basis').textContent=meta.demo||meta.platform==='演示'?'本报告仅用于预览功能，所有性能数据均为模拟值。':
-  meta.platform.toLowerCase()==='ios'?'iOS 帧率来自整屏 Core Animation，GPU 为整机读数。应用 CPU 按整机核数归一，内存取主进程 physFootprint，网络为主进程收发速率。电池温度和电量约每 4 秒更新一次。未提供逐帧数据和卡顿次数。':
-  'Android 应用 CPU 以整机算力为基准，内存为主进程 PSS。网络为整机读数。gfxinfo 仅覆盖部分渲染路径，可能缺失游戏帧。卡顿指帧间隔同时超过前 3 帧均值的 2 倍及 83.33 ms，其中超过 125 ms 的计入严重卡顿。';
+function captureBasis(meta){
+  if(meta.demo||meta.platform==='演示')return '本报告仅用于预览功能，所有性能数据均为模拟值。';
+  if(meta.platform.toLowerCase()==='ios')return 'iOS 帧率来自整屏 Core Animation，GPU 为整机读数。应用 CPU 按整机核数归一，内存取主进程 physFootprint，网络为主进程收发速率。电池温度和电量约每 4 秒更新一次。未提供逐帧数据和卡顿次数。';
+  const mini=meta.platform.toLowerCase()==='android'&&/^com\.tencent\.mm:appbrand\d+$/.test(meta.app_id);
+  const scope=mini
+    ?'Android 应用 CPU 和 PSS 内存取自所选微信小程序子进程，可能包含小程序引擎和进程内其他负载。CPU 以整机算力为基准。SurfaceFlinger 帧率对应此子进程的窗口。网络为整机读数。'
+    :'Android 应用 CPU 以整机算力为基准，内存为主进程 PSS。网络为整机读数。gfxinfo 仅覆盖部分渲染路径，可能缺失游戏帧。';
+  return scope+'卡顿指帧间隔同时超过前 3 帧均值的 2 倍及 83.33 ms，其中超过 125 ms 的计入严重卡顿。';
+}
+$('basis').textContent=captureBasis(meta);
 $('method').textContent='均值按有效采样点等权计算。低帧占比为低于目标帧率 90% 的有效帧率样本比例。分位数按升序取最近秩。逐帧统计按所属样本的时间归入区间。空缺表示无读数，不计作 0。';
 const notes=unique('note');$('notes').textContent=notes.length?'采集备注：'+notes.slice(0,5).join('；')+(notes.length>5?'（完整备注见 samples.csv）':''):'';
 $('files').textContent='离线报告，无须联网。原始数据位于同目录的 samples.csv、events.csv'+(rows.some(r=>r.frames_ms)?'、frames.csv':'')+'。'+(events.some(e=>e.image)?'本文件含截图，分享前请检查敏感内容。':'');

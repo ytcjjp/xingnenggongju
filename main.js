@@ -59,7 +59,7 @@ function selectOS(os){
   const ios=os==='iOS';
   $('android').classList.toggle('on',!ios);$('ios').classList.toggle('on',ios);
   $('mount').hidden=true;
-  $('message').textContent=ios?'用 USB 连接，解锁并选择信任此电脑。':config.adb?'连接数据线，开启并允许 USB 调试。':'未找到 ADB，请先查看连接指南。';
+  $('message').textContent=ios?'用 USB 连接，解锁并选择信任此电脑。':config.pinned?'仅连接本机指定的 '+config.pinned:'连接数据线，开启并允许 USB 调试。';
   $('app').placeholder=ios?'搜索应用或输入 Bundle ID':'搜索应用或输入包名';
   controls()
 }
@@ -90,14 +90,19 @@ async function listApps(){
   apps=await api('apps',deviceData());
   const fg=apps.find(a=>a.name.startsWith('前台 · '));
   if(fg)$('app').value=fg.id;
-  $('message').textContent='已读取 '+apps.length+' 个应用。'+(fg?'已选择前台应用，请核对包名。':'请在手机前台打开目标应用。')
+  const port=$('device').selectedOptions[0]?.dataset.port;
+  $('message').textContent=(platform==='Android'&&config.pinned?'仅连接 '+config.pinned+' · ':'')+(port?'ADB '+port+' · ':'')+'已读取 '+apps.length+' 个应用。'+(fg?'已选择前台应用，请核对包名。':'请在手机前台打开目标应用。')
 }
 $('scan').onclick=()=>deviceJob(async()=>{
   $('message').textContent='正在扫描设备…';$('app').value='';apps=[];
   $('device').replaceChildren(new Option('请先扫描设备',''));
   const found=await api('devices',{platform});
   if(!found.length){$('message').textContent='未发现设备，请检查数据线、驱动和手机授权。';return}
-  const options=found.map(d=>new Option(d.name+' · '+platform+' '+d.version+' · '+d.id.slice(-6),d.id));
+  const options=found.map(d=>{
+    const option=new Option(d.name+' · '+platform+(d.version?' '+d.version:'')+(platform==='Android'&&config.pinned?'':' · '+d.id.slice(-6)),d.id);
+    if(d.adb_port)option.dataset.port=d.adb_port;
+    return option
+  });
   if(found.length>1)options.unshift(new Option('请选择测试设备',''));
   $('device').replaceChildren(...options);
   $('message').textContent='已发现 '+found.length+' 台设备';
@@ -284,7 +289,8 @@ window.addEventListener('pywebviewready',()=>attempt(async()=>{
   config=await api('info');metrics=config.metrics;initMetrics();
   all('.path').forEach(el=>el.textContent=config.root);
   $('version').textContent='v'+config.version;
-  $('adbStatus').textContent=config.adb?'已找到 ADB · '+config.adb:'未找到 ADB';
+  $('adbStatus').textContent=(config.pinned?'已限定 '+config.pinned+' · ':'')+'优先复用本机 5037 / 5038 服务。'+(config.adb?'备用 ADB · '+config.adb:'未找到备用 ADB');
   selectOS('Android');render(await api('status'));setInterval(poll,650);
-  document.body.dataset.ready='1'
+  document.body.dataset.ready='1';
+  if(config.auto_connect)$('scan').click()
 }));

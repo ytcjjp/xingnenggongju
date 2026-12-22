@@ -22,3 +22,4 @@ screenshots/
 .idea/
 .DS_Store
 Thumbs.db
+/android-device.local.json

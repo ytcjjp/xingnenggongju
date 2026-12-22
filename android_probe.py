@@ -1,15 +1,16 @@
 """Read-only ADB sampler. All commands run on a selected device, without root."""
 
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor
+import adb_service
 import re
 import shlex
 import subprocess
 import time
 
 
-_SERIAL = re.compile(r"[a-zA-Z0-9_\[][a-zA-Z0-9_.:\[\]%-]{0,254}")
+_SERIAL = adb_service.SERIAL
 _APP = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*")
+_MINI = re.compile(r"com\.tencent\.mm:appbrand([0-9]{1,3})")
 _PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -33,6 +34,8 @@ def _run(adb, *args, timeout=8):
 def _selected(adb, serial, *args, timeout=8):
     if not isinstance(serial, str) or not _SERIAL.fullmatch(serial):
         raise ValueError("无效的 Android 设备序列号。")
+    if isinstance(adb, int):
+        return adb_service.selected(adb, serial, args, timeout)
     return _run(adb, "-s", serial, *args, timeout=timeout)
 
 
@@ -40,32 +43,35 @@ def _shell(adb, serial, command, timeout=8):
     return _selected(adb, serial, "shell", command, timeout=timeout).decode("utf-8", "replace")
 
 
-def devices(adb: str) -> list[dict]:
-    """List authorized devices. Do not reset the user's shared ADB server."""
-    rows = _run(adb, "devices", "-l").decode("utf-8", "replace").splitlines()
-    found = []
-    blocked = set()
-    for line in rows:
-        cells = line.split()
-        if len(cells) < 2 or not _SERIAL.fullmatch(cells[0]):
-            continue
-        if cells[1] in ("unauthorized", "offline"):
-            blocked.add(cells[1])
-        if cells[1] == "device":
-            model = next((c[6:].replace("_", " ") for c in cells[2:] if c.startswith("model:")), "")
-            found.append({"id": cells[0], "name": model or cells[0], "version": ""})
-    if blocked and not found:
-        raise RuntimeError("Android 设备离线或未授权。请重新连接，解锁手机并允许 USB 调试。")
+def devices(adb: str, pin="") -> list[dict]:
+    """Use the existing server that owns a phone. Never replace another client's ADB."""
+    found, active, blocked = adb_service.discover(pin)
+    if not active:
+        if not adb:
+            raise RuntimeError("未检测到本机 ADB 服务，请安装 Android Platform-Tools。")
+        _run(adb, "start-server")
+        found, active, blocked = adb_service.discover(pin)
+    if not found and blocked:
+        raise RuntimeError("Android 设备离线或未授权，请解锁手机并允许 USB 调试。")
+    if not found and pin:
+        raise RuntimeError("未发现本机指定的 Android 手机，请检查连接。不会自动切换到其他设备。")
+    if len(found) == 1:
+        describe(found[0])
+    return found
 
-    def version(item):
-        try:
-            item["version"] = _shell(adb, item["id"], "getprop ro.build.version.release", 3).strip()[:32]
-        except RuntimeError:
-            pass  # An unavailable version string should not hide an authorized device.
-        return item
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        return list(pool.map(version, found))
+def describe(item):
+    """Read only the selected phone. Multi-phone scans need no device-side commands."""
+    try:
+        values = _shell(item["adb_port"], item["id"],
+                        "getprop ro.build.version.release; getprop ro.vivo.market.name; "
+                        "getprop ro.product.marketname; getprop ro.product.model", 4).splitlines()
+        if values:
+            item["version"] = values[0].strip()[:32]
+        item["name"] = next((v.strip()[:80] for v in values[1:] if v.strip()), item["name"])
+    except RuntimeError:
+        pass
+    item["name"] = item["name"] or "Android 手机"
 
 
 def _batch(adb, serial, commands, timeout=8):
@@ -81,7 +87,7 @@ def _batch(adb, serial, commands, timeout=8):
 
 def apps(adb, serial) -> list[dict]:
     data = _batch(adb, serial, {
-        "focus": "dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp'",
+        "focus": "dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp' || dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp'",
         "user": "pm list packages -3", "all": "pm list packages",
     }, timeout=15)
     focus = re.search(r"\b([a-zA-Z][\w.]*)/", data["focus"])
@@ -91,11 +97,16 @@ def apps(adb, serial) -> list[dict]:
         return {s[8:].strip() for s in data[key].splitlines()
                 if s.startswith("package:") and _APP.fullmatch(s[8:].strip())}
 
+    mini = re.search(r"com\.tencent\.mm/(?:com\.tencent\.mm)?\.plugin\.appbrand\.ui\.AppBrandUI(\d{1,3})\b", data["focus"])
     user = packages("user")
     ordered = sorted(user | packages("all"), key=lambda p: (p != foreground, p not in user, p.lower()))
     if not ordered:
         raise RuntimeError("未获取到应用列表，请检查 USB 调试权限。")
-    return [{"id": p, "name": ("前台 · " if p == foreground else "系统 · " if p not in user else "") + p}
+    if mini and foreground == "com.tencent.mm":
+        foreground += ":appbrand" + mini[1]
+        ordered.insert(0, foreground)
+    return [{"id": p, "name": ("前台 · 微信小程序 · " if _MINI.fullmatch(p) else
+                               "前台 · " if p == foreground else "系统 · " if p not in user else "") + p}
             for p in ordered]
 
 
@@ -108,8 +119,17 @@ def screenshot(adb, serial) -> bytes:
 
 def _layers(text, app_id):
     # Newer Android uses BLAST layers. The parent or container often has no data.
+    mini = _MINI.fullmatch(app_id)
+    if mini:
+        app_id = "com.tencent.mm"
+    # New SF --list output wraps the exact latency key in a layer-state record.
+    names = [re.sub(r"^RequestedLayerState\{(.+?#\d+)(?:\s+.*)?\}$", r"\1", s.strip())
+             for s in text.splitlines()]
+    if mini:
+        target = re.compile(r"\.AppBrandUI" + mini[1] + r"\b")
+        names = [name for name in names if "SurfaceView" in name and target.search(name)]
     token = re.compile(r"(?<![\w.])" + re.escape(app_id) + r"(?![\w.])")
-    candidates = [s for s in text.splitlines() if token.search(s) and len(s) <= 400
+    candidates = [s for s in names if token.search(s) and len(s) <= 400
                   and not re.search(r"Background for|Splash Screen|ActivityRecord|Letterbox|\x00", s)]
     return sorted(candidates, key=lambda s: ("SurfaceView" not in s, "BLAST" not in s))[:4]
 
@@ -289,11 +309,12 @@ class Probe:
     """One probe per recording. No background process or device configuration changes."""
 
     def __init__(self, adb, serial, app_id):
-        if not isinstance(app_id, str) or len(app_id) > 255 or not _APP.fullmatch(app_id):
+        if not isinstance(app_id, str) or len(app_id) > 255 or not (_APP.fullmatch(app_id) or _MINI.fullmatch(app_id)):
             raise ValueError("请填写合法的 Android 应用包名。")
         if not isinstance(serial, str) or not _SERIAL.fullmatch(serial):
             raise ValueError("无效的 Android 设备序列号。")
         self.adb, self.serial, self.app_id = adb, serial, app_id
+        self.mini = _MINI.fullmatch(app_id)
         self._cpu = self._network = None
         self._frames = _Frames()
         self._layers = []
@@ -321,11 +342,13 @@ class Probe:
             commands.update(cores="getconf _NPROCESSORS_ONLN", fallback="dumpsys cpuinfo")
         for i, layer in enumerate(self._layers):
             commands[f"sf{i}"] = "dumpsys SurfaceFlinger --latency " + shlex.quote(layer)
-        if not self._layers:
+        if not self._layers and not self.mini:
             commands["gfx"] = f"dumpsys gfxinfo {self.app_id} framestats"
         data = _batch(self.adb, self.serial, commands)
         now = time.monotonic()
         result, notes = {}, []
+        if self.mini:
+            notes.append("微信小程序子进程 CPU / PSS，整机网络")
         _gauges(data, result)
         self._network = _network(data["network"], self._network, now, result)
         self._cpu = _cpu(data, self._cpu, result, notes)
@@ -338,7 +361,10 @@ class Probe:
             previous = self._frames.key[1] if self._frames.key else None
             name, times = _active_surface(streams, previous)
             if times:
-                result["source"] = "SurfaceFlinger"
+                result["source"] = "SurfaceFlinger · 微信小程序 SurfaceView" if self.mini else "SurfaceFlinger"
+            elif self.mini:
+                notes.append("未获取到小程序游戏图层的帧时间")
+                self._refresh = 0
             else:
                 if "gfx" not in data:
                     data["gfx"] = _shell(self.adb, self.serial,

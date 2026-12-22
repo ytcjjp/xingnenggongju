@@ -3,6 +3,8 @@ import csv
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -37,6 +39,31 @@ class ReportTests(unittest.TestCase):
         self.assertFalse((self.folder / "frames.csv").exists())
         self.assertEqual(len(self.csv("samples.csv")), 1)
         self.assertEqual(self.payload()["rows"], [])
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required to exercise report JavaScript")
+    def test_wechat_process_scope(self):
+        mini = "com.tencent.mm:appbrand1"
+        write_report(self.folder, {"platform": "Android", "app_id": mini}, [{"t": 1, "cpu": 20}], [])
+        meta = self.payload()["meta"]
+        self.assertEqual(meta["app_id"], mini)
+        html = (self.folder / "report.html").read_text(encoding="utf-8")
+        js = re.search(r"function captureBasis\(meta\)\{.*?\n\}", html, re.S)[0]
+        cases = [meta, dict(meta, app_id="com.tencent.mm:appbrand12"),
+                 dict(meta, app_id="com.tencent.mm"), dict(meta, app_id=mini + "other"),
+                 dict(meta, platform="iOS"), dict(meta, demo=True)]
+        script = js + "\nconsole.log(JSON.stringify(" + json.dumps(cases) + ".map(captureBasis)))"
+        result = subprocess.run(["node", "-"], input=script, text=True, encoding="utf-8",
+                                capture_output=True, check=True, timeout=10)
+        first, other, main, suffix, ios, demo = json.loads(result.stdout)
+        self.assertEqual(first, other)
+        for term in ("微信小程序子进程", "PSS", "小程序引擎", "SurfaceFlinger", "网络为整机读数"):
+            self.assertIn(term, first)
+        self.assertEqual(main, suffix)
+        self.assertIn("内存为主进程 PSS", main)
+        self.assertIn("Core Animation", ios)
+        self.assertIn("模拟值", demo)
+        for text in (main, ios, demo):
+            self.assertNotIn("微信小程序子进程", text)
 
     def test_order_zero_missing_and_percentiles(self):
         rows = [

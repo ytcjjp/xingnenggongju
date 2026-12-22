@@ -27,13 +27,16 @@ def _sample(i):
 
 
 class DiscoveryTests(unittest.TestCase):
+    @patch.object(android.adb_service, "query")
     @patch.object(android, "_run")
-    def test_devices(self, run):
-        run.side_effect = [b"List of devices attached\r\nA123 device model:Pixel_5 transport_id:3\r\n"
-                           b"ABCD offline\r\n", b"13\r\n"]
-        self.assertEqual(android.devices("adb"), [{"id": "A123", "name": "Pixel 5", "version": "13"}])
-        self.assertEqual(run.call_args.args[:4], ("adb", "-s", "A123", "shell"))
-        run.side_effect = [b"ABCD unauthorized transport_id:1"]
+    @patch.object(android, "_shell")
+    def test_devices(self, shell, run, query):
+        query.side_effect = ["0020", "", "0029", "A123 device model:Pixel_5 transport_id:3\nABCD offline\n"]
+        shell.return_value = "13\n\n\nPixel 5\n"
+        self.assertEqual(android.devices("adb"), [{"id": "A123", "name": "Pixel 5", "version": "13", "adb_port":5038}])
+        self.assertEqual(shell.call_args.args[:2], (5038, "A123"))
+        run.assert_not_called()
+        query.side_effect = ["0020", "ABCD unauthorized transport_id:1", ConnectionRefusedError()]
         with self.assertRaisesRegex(RuntimeError, "未授权"):
             android.devices("adb")
 
@@ -74,8 +77,38 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "offline"):
             android.screenshot("adb", "ABC")
         run.side_effect = subprocess.TimeoutExpired(["adb"], 8)
-        with self.assertRaisesRegex(RuntimeError, "超时"):
+        with patch.object(android.adb_service, "query", side_effect=ConnectionRefusedError()), self.assertRaisesRegex(RuntimeError, "超时"):
             android.devices("adb")
+
+
+class MiniProgramTests(unittest.TestCase):
+    @patch.object(android, "_shell")
+    def test_appbrand_selection(self, shell):
+        shell.return_value = _batch_output(
+            focus="mCurrentFocus=Window{ab u0 com.tencent.mm/com.tencent.mm.plugin.appbrand.ui.AppBrandUI1}",
+            user="package:com.tencent.mm", all="package:com.tencent.mm")
+        apps = android.apps(5038, "TEST123")
+        self.assertEqual(apps[0]["id"], "com.tencent.mm:appbrand1")
+        self.assertIn("前台", apps[0]["name"])
+        self.assertEqual(apps[1]["id"], "com.tencent.mm")
+
+    def test_layer_state_and_process_isolation(self):
+        name = "abc SurfaceView[com.tencent.mm/com.tencent.mm.plugin.appbrand.ui.AppBrandUI1](BLAST) 12-22 10:00:00.001#123"
+        listing = "\n".join("RequestedLayerState{" + entry + " parentId=10 z=1}"
+                            for entry in (name, name.replace("UI1", "UI12"), "Background for " + name))
+        self.assertEqual(android._layers(listing, "com.tencent.mm:appbrand1"), [name])
+        self.assertEqual(android._layers(listing, "com.tencent.mm:appbrand2"), [])
+        with self.assertRaises(ValueError):
+            android.Probe(5038, "TEST123", "com.tencent.mm:appbrand1;id")
+
+    @patch.object(android, "_shell", return_value="")
+    @patch.object(android, "_batch")
+    def test_no_substitution_of_wechat_ui_frames(self, batch, shell):
+        batch.return_value = dict(pid="123", cpu="", process="", network="", battery="", current="", gpu="", memory="")
+        row = android.Probe(5038, "TEST123", "com.tencent.mm:appbrand1").sample()
+        self.assertNotIn("fps", row)
+        self.assertNotIn("gfx", batch.call_args.args[2])
+        self.assertIn("pidof com.tencent.mm:appbrand1", batch.call_args.args[2]["pid"])
 
 
 class FrameTests(unittest.TestCase):

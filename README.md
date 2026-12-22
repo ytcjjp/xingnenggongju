@@ -1,6 +1,6 @@
 # 喵黑白手作性能测试工具箱
 
-Windows x64 · v1.0.0 · Android / iOS · 本地报告
+Windows x64 · v1.0.1 · Android / iOS · 本地报告
 
 [下载 Windows EXE](https://github.com/ytcjjp/xingnenggongju/raw/refs/heads/main/喵黑白手作性能测试工具箱.exe)　[查看验证记录](VERIFICATION.md)
 
@@ -9,6 +9,10 @@ Windows x64 · v1.0.0 · Android / iOS · 本地报告
 ## 连接手机
 
 **Android**
+
+v1.0.1 优先复用电脑上已有的 5037 和 5038 端口 ADB 服务。选定的手机在应用获取、截图、采样和恢复后继续沿用同一端口。使用投屏软件时无需先断开投屏。
+
+微信小程序显示在前台时，点击“刷新列表”。如检测到 AppBrandUI 数字编号，会优先选中对应的小程序子进程。CPU 和 PSS 取该进程，帧时间取对应的 SurfaceView。小程序未提供独立图层时帧率留空。
 
 1. 电脑需要 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools?hl=zh-cn)。已有 ADB 可直接使用。若工具没找到，把解压后的整个 `platform-tools` 文件夹放到 EXE 旁，或通过环境变量 `ADB_PATH` 指向 adb.exe。在“使用指南”查看检测到的路径。
 2. 手机打开开发者选项和 USB 调试，用数据线连接，解锁并授权。Windows 无法识别时请检查厂商驱动。
@@ -21,7 +25,7 @@ Windows x64 · v1.0.0 · Android / iOS · 本地报告
 3. iOS 17.4 及以上通过内置用户态 USB 隧道访问开发者服务。17.0–17.3 需另装 pymobiledevice3，并在管理员终端运行 `pymobiledevice3 remote tunneld`。较旧的 iOS 需要匹配的开发者镜像。详见 [隧道说明](https://github.com/doronz88/pymobiledevice3/blob/master/docs/guides/ios17-tunnels.md)。
 4. 先在手机上打开待测应用并保持前台，再选择应用或输入 Bundle ID。应用退出后需重新开始采集。
 
-桌面窗口依赖 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。程序启动时不会自动扫描手机。一次选择一台设备、一个应用。
+桌面窗口依赖 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。默认启动时不扫描手机。若 EXE 旁有本地配置文件 `android-device.local.json`，工具只查询其中指定的序列号。设置 `auto_connect` 为 true 时启动即连接该设备，关闭程序并移走此文件即可恢复全部设备列表。一次选择一台设备、一个应用。
 
 ## 采集与复盘
 
@@ -51,7 +55,7 @@ Windows x64 · v1.0.0 · Android / iOS · 本地报告
 
 Windows x64 安装 Python 3.13 和 py 启动器，在仓库根目录用 PowerShell 运行 `.\build.ps1`。脚本安装锁定依赖，执行离线单测，打包单文件 EXE 并运行 `--self-test` 和 `--ui-test`。单独使用 `.\build.ps1 -Preview` 将预览包输出到 `.build\preview`。验证不会访问手机或模拟器。
 
-本版完成离线验证，实际设备兼容性、采样开销和指标精度待实测。当前覆盖常用的实时性能采集与本地报告，尚不包含引擎插桩、自动启动耗时、调用栈分析、录屏和多设备并行采集。
+本版已完成离线验证，并在一台 Android 设备上验证了指定端口的连接和小程序取样。其他机型兼容性、采样开销和指标精度待进一步验证。当前覆盖常用的实时性能采集与本地报告，尚不包含引擎插桩、自动启动耗时、调用栈分析、录屏和多设备并行采集。
 
 ## 开源依赖
 

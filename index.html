@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline' 'unsafe-eval';img-src data:;base-uri 'none';form-action 'none'">
+<title>喵黑白手作性能测试工具箱</title><style>{{style.css}}</style></head>
+<body data-state="idle">
+<header><div class="brand">
+<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="13" fill="#143632"/>
+<path d="M9 27V10l10 6q5-2 10 0l10-6v17c0 16-30 16-30 0" fill="#ecfff9"/><path d="M24 15q3 0 5 1l10-6v17q0 11-15 12" fill="#5fe0bb"/><path d="M14 26h4l3-5 5 10 3-6h5" stroke="#143632" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+<strong>喵黑白手作性能测试工具箱</strong></div>
+<nav><button data-tab="live" class="on"><i data-i="activity"></i>实时监测</button><button data-tab="history"><i data-i="book"></i>本地报告</button><button data-tab="help"><i data-i="help"></i>使用指南</button></nav>
+<button class="folder" id="folder"><i data-i="folder"></i>报告目录</button></header>
+<main id="live" class="view">
+<aside class="panel"><div class="line"><h2><i data-i="sliders"></i>测试配置</h2><button class="link" id="goHelp">连接指南</button></div>
+<fieldset id="config">
+<div class="switch"><button id="android" class="on"><i data-i="android"></i>Android</button><button id="ios"><i data-i="apple"></i>iOS</button></div>
+<div class="line"><label for="device">测试设备</label><button class="link" id="scan"><i data-i="refresh"></i>扫描设备</button></div>
+<select id="device"><option value="">请先扫描设备</option></select>
+<div id="message" class="muted small">连接数据线，开启并允许 USB 调试。</div>
+<button class="link" hidden id="mount">准备 iOS 开发者镜像</button>
+<div class="line"><label for="app">目标应用</label><button id="refreshApps" class="link" disabled>刷新列表</button></div>
+<div class="apps"><input type="text" placeholder="搜索应用或输入包名" autocomplete="off" id="app" maxlength="255" disabled><div id="options" hidden></div></div>
+<div class="line"><label for="name">测试名称</label><span class="muted small">选填</span></div>
+<input placeholder="例如  关卡 12 · 高画质" maxlength="64" id="name">
+<div class="pair"><div><label for="target">目标帧率</label><select id="target"><option>24 FPS</option><option>30 FPS</option><option>45 FPS</option><option selected>60 FPS</option><option>90 FPS</option><option>120 FPS</option><option>144 FPS</option><option>165 FPS</option></select></div>
+<div><label for="interval">采样间隔</label><select id="interval"><option>1 秒</option><option>2 秒</option><option>5 秒</option></select></div></div>
+<div class="line"><label for="limit">测试时长</label></div>
+<select id="limit"><option value="0">手动结束</option><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="300">5 分钟</option><option value="600">10 分钟</option><option value="900">15 分钟</option><option value="1800">30 分钟</option><option value="3600">1 小时</option><option value="7200">2 小时</option></select>
+</fieldset>
+<div class="aside-bottom"><button id="start" class="primary" disabled><i data-i="play"></i>开始测试</button>
+<button id="demo"><i data-i="demo"></i>体验演示模式</button></div>
+</aside>
+<section class="board">
+<div class="line toolbar"><div class="line"><h1>实时概览</h1><span id="state" class="pill">待开始</span><span id="clock">00:00:00</span></div>
+<div class="line commands"><button id="pause" disabled><i data-i="pause"></i>暂停</button><button id="mark" disabled><i data-i="flag"></i>标记</button><button id="shot" disabled><i data-i="camera"></i>截图</button><button id="stop" class="danger" disabled><i data-i="square"></i>结束测试</button></div></div>
+<div class="notice" id="notice" hidden><span id="noticeText"></span><button class="link" id="openLatest">查看报告 <i data-i="arrow"></i></button></div>
+<div id="cards"></div>
+<div class="panel trends">
+<div class="line chartHead"><h2>性能趋势</h2><div class="line">
+<select id="metric" aria-label="选择指标"></select>
+<select id="range" aria-label="显示范围"><option value="30">最近 30 秒</option><option value="60" selected>最近 1 分钟</option><option value="180">最近 3 分钟</option><option value="600">最近 10 分钟</option></select></div></div>
+<div id="chart"><canvas id="canvas"></canvas><div id="tip" hidden></div>
+<div class="blank" id="empty"><svg viewBox="0 0 150 92" width="145" height="90" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="77" cy="83" rx="51" ry="4" fill="#e1f2ee"/><circle cx="77" cy="44" r="41" fill="#eaf8f5"/>
+<path d="M25 17v8m-4-4h8m93 41v8m-4-4h8M117 12v6m-3-3h6" stroke="#68c8af" stroke-width="2"/>
+<g transform="rotate(-9 73 43)"><rect x="46" y="6" width="48" height="75" rx="9" fill="#fff" stroke="#285d55" stroke-width="2.6"/>
+<path d="M63 12h14M66 74h8" stroke="#285d55" stroke-width="2.5"/>
+<path d="M33 43h24l6-9 8 18 7-13 5 5h26" stroke="#06a785" stroke-width="3.5"/>
+<circle cx="110" cy="44" r="3" fill="#06a785"/></g>
+<path d="M86 68V51l10 6q5-2 10 0l10-6v17c0 16-30 16-30 0Z" fill="#275c53" stroke="#275c53" stroke-width="3"/>
+<path d="M94 66v2m13-2v2m-8 3h3" stroke="white" stroke-width="2.4"/></svg>
+<b id="emptyTitle">等待开始测试</b><span id="emptyHint">选择设备和目标应用，或体验演示模式</span></div></div>
+<div class="line foot"><span id="source">暂无采集数据</span><span id="counter">0 个样本</span></div></div>
+<div class="panel extra"><div class="line"><h2>设备与资源</h2><span class="muted small">点击指标查看趋势</span></div><div id="gauges"></div></div>
+<div class="panel log"><div class="line"><h2>事件记录</h2><span id="eventCount" class="muted small">0 条</span></div><div id="events" class="muted">测试中可添加场景标记，用于分段分析。</div></div>
+</section>
+</main>
+<main id="history" class="view" hidden><div class="line title"><h1>本地报告</h1><input id="search" type="search" placeholder="搜索名称、设备或应用"><button id="refresh"><i data-i="refresh"></i>刷新</button></div>
+<p class="muted path"></p><div id="compare" hidden class="panel"></div><div id="records" class="panel"></div></main>
+<main id="help" class="view" hidden><div class="line title"><h1>使用指南</h1><button class="primary" id="back">返回实时监测</button></div>
+<div class="guides">
+<section class="panel"><h2><i data-i="android"></i>Android 手机</h2><ol>
+<li>在系统设置中开启开发者选项和 USB 调试。用可传输数据的线连接电脑，在手机上允许调试。</li>
+<li>点击“扫描设备”，选择手机。在手机前台打开游戏，刷新应用列表后选择包名，再开始测试。</li>
+<li>若找不到 ADB，下载并解压 Platform-Tools，将整个 platform-tools 文件夹放到 EXE 旁。部分手机还需要厂商 USB 驱动。</li></ol>
+<p class="status" id="adbStatus"></p><button data-link="adb">下载 Android Platform-Tools <i data-i="arrow"></i></button></section>
+<section class="panel"><h2><i data-i="apple"></i>iPhone 与 iPad</h2><ol>
+<li>安装 Apple Devices 或带设备驱动的 iTunes。用 USB 连接，解锁并信任此电脑。iOS 16 起需打开开发者模式。</li>
+<li>选择 iOS 并扫描设备。需要时点击“准备 iOS 开发者镜像”。下载与 Apple 签名可能需联网，测试报告只保存在本机。</li>
+<li>iOS 17.4 及以上使用内置 USB 隧道。17.0–17.3 需另装 pymobiledevice3，管理员运行 <code>pymobiledevice3 remote tunneld</code>。旧版系统需匹配的开发者镜像。</li>
+<li>打开目标应用并保持前台，选择应用或填写 Bundle ID 后开始。</li></ol>
+<button data-link="apple">获取 Apple Devices <i data-i="arrow"></i></button> <button data-link="ios">隧道说明 <i data-i="arrow"></i></button></section>
+<section class="panel"><h2>指标说明</h2>
+<p>Android 优先用 SurfaceFlinger 统计目标图层的显示帧。回退到 gfxinfo 时仅覆盖 Android 界面渲染，游戏画面可能缺失。卡顿要求帧间隔超过前 3 帧均值的 2 倍且超过 83.33 ms，严重卡顿的阈值为 125 ms，包含在卡顿中。</p>
+<p>iOS 帧率和 GPU 反映整屏活动，无法获得逐帧时间时不统计卡顿。两端应用 CPU 按全机容量计算。Android 显示主进程 PSS 和整机流量，iOS 显示进程物理占用和进程流量。</p>
+<p>电池温度和放电功率均为整机指标，充电时可能无功率数据。“—”表示预热、未返回或无权读取。采样间隔由设备响应速度决定。</p></section>
+<section class="panel"><h2>保存与复盘</h2><p>测试中可暂停、添加标记或手动截取手机画面。暂停期间不计时。结束后打开本地报告，可筛选区间、查看场景汇总和截图，或选两份报告对比。</p>
+<p>每次测试都有独立文件夹。report.html 可离线打开，CSV 可用表格软件查看。意外中断后可在“本地报告”尝试恢复。分享前请检查设备名称、应用标识和截图。</p><p class="path status"></p>
+<p><span id="version"></span> · GPL-3.0-or-later · 基于 pywebview 与 pymobiledevice3</p><button data-link="git">查看项目源码 <i data-i="arrow"></i></button></section></div></main>
+<dialog id="modal"><form method="dialog"><h2 id="modalTitle"></h2><p id="modalDesc"></p><input id="markText" maxlength="120" placeholder="例如  进入主城、开始战斗"><div class="line"><button value="cancel" type="button" id="cancel">取消</button><button class="primary" value="ok" id="confirm">确定</button></div></form></dialog>
+<div role="alert" id="toast" hidden></div>
+<script>{{main.js}}</script></body></html>

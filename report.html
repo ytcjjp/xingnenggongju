@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-{{NONCE}}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>性能测试报告 · 喵黑白手作性能测试工具箱</title>
+<style>
+:root{--ink:#152832;--muted:#5e717d;--line:#dde6e8;--green:#097c68;--tint:#e6f7f1;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f8;color:var(--ink);font:14px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1180px,94%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+header>div,.bar,.pack{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{padding:14px 0;font-size:15px;font-weight:650}
+.bar{justify-content:space-between}
+.grow{flex:1}
+button,input,select{font:inherit;color:inherit;border:1px solid #d2dddf;border-radius:7px;background:white;padding:6px 12px}
+input{width:100px;padding:5px 7px}
+button,select{cursor:pointer}
+button:hover,button:focus-visible,select:hover{border-color:var(--green);color:var(--green)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{color:white;background:var(--green);border-color:var(--green)}
+button.primary:hover{background:#065f52}
+.badge{background:var(--tint);border-radius:5px;padding:3px 9px;color:var(--green);font-size:12px;font-weight:600}
+.demo{background:#fff1d7;color:#934b10}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3vw,31px);line-height:1.35;letter-spacing:-.6px;margin:6px 0 9px;overflow-wrap:anywhere}
+h2{font-size:17px;letter-spacing:-.25px}
+.muted,small,.sub{color:var(--muted);font-size:13px;font-weight:400}
+.hero{padding:25px 1px 19px}
+.hero .grow{min-width:min(100%,340px)}
+#device,#reason,#app,#source{overflow-wrap:anywhere}
+.caps{font-size:12px;font-weight:650;color:var(--green);letter-spacing:1.4px}
+.numbers{font:600 27px/1.3 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.7px}
+.box{background:var(--white);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;padding:21px 23px}
+.overview{display:grid;grid-template-columns:repeat(5,1fr);padding:18px 3px}
+.stat{padding:0 20px;border-left:1px solid var(--line)}
+.stat:first-child{border:0}
+.stat .numbers{display:inline-block;margin:4px 5px 4px 0}
+.stat:first-child .numbers{color:var(--green)}
+.stat>div:last-child{font-size:12px;color:var(--muted)}
+.alert{padding:10px 14px;background:#fff4e4;border-left:3px solid #c27420;border-radius:6px;margin-bottom:16px;overflow-wrap:anywhere;color:#834317}
+.control{font-size:13px;gap:7px}
+#scope{font-size:13px;color:var(--green);font-weight:600}
+#tabs{display:flex;gap:5px;flex-wrap:wrap;margin:16px 0 8px;padding:0 0 5px}
+#tabs button{border:1px solid transparent;font-size:13px;padding:4px 7px;background:#f5f7f9;white-space:nowrap}
+#tabs button[aria-pressed=true]{background:var(--tint);border-color:#b6e0d4;color:var(--green);font-weight:650}
+.dot{display:inline-block;width:8px;height:8px;background:var(--dot);border-radius:50%;margin-right:7px}
+#plot{height:258px;position:relative;touch-action:pan-y;user-select:none;cursor:crosshair}
+canvas{width:100%;height:100%;display:block}
+#tip{position:absolute;top:20px;width:200px;max-width:75%;background:#132b34ef;color:#fff;border-radius:9px;pointer-events:none;padding:10px 13px;font-size:12px;z-index:2;box-shadow:0 5px 15px #12202d20;overflow-wrap:anywhere}
+#tip div{display:flex;justify-content:space-between;gap:10px}
+#tip b{color:#7de5cd}
+#selection,#cursor{position:absolute;pointer-events:none;top:17px;bottom:32px;background:#0a977d1c;border-inline:1px solid #0a977d}
+#cursor{width:1px;border:none;background:#46667480}
+#readout{font-size:13px;font-weight:600}
+.chartfoot{margin-top:7px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:13px;margin-top:14px}
+th,td{padding:9px 12px;border-block-end:1px solid #eaf0f1}
+th{font-weight:500;color:var(--muted);background:#f5f8f9}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f8fafb}
+th:first-child,td:first-child{text-align:left}
+.jump{padding:1px;border:0;background:transparent;color:var(--green);text-align:left;font-weight:600;max-width:380px;overflow-wrap:anywhere;white-space:normal}
+tr.active{background:#eaf8f4}
+.facts{display:flex;gap:10px 25px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:8px;padding-top:14px;font-size:13px}
+.facts b{font-weight:650;margin-left:6px}
+.event{display:flex;align-items:center;gap:14px;padding:11px 0;border-bottom:1px solid #edf1f2;overflow-wrap:anywhere}
+.event:last-child{border:0;padding-bottom:0}
+.event time{color:var(--muted);font-size:13px}
+.event .badge{flex-shrink:0}
+.event button{padding:0;line-height:0;overflow:hidden}
+.event img{width:96px;height:55px;object-fit:contain;background:#ecf1f2}
+dialog{background:#172b32;border:0;border-radius:12px;padding:12px;max-width:95vw;max-height:95vh;color:white}
+dialog::backdrop{background:#08161cd8}
+dialog img{display:block;max-width:90vw;max-height:80vh;margin:8px auto 0}
+dialog button{background:transparent}
+dialog button:hover{color:white;border-color:white}
+footer{padding:5px 2px 32px;color:var(--muted);font-size:12px;line-height:1.95}
+footer strong{font-size:13px;color:var(--ink)}
+.footnote{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+[hidden]{display:none!important}
+@media(max-width:880px){
+  .overview{grid-template-columns:repeat(3,1fr);row-gap:17px}
+  .stat:nth-child(4){border:0}.stat{padding:0 14px}.box:not(.overview){padding:15px}
+  .hero{padding:18px 0}.numbers{font-size:24px}
+}
+@media(max-width:570px){
+  .overview{grid-template-columns:repeat(2,1fr)}.stat:nth-child(3),.stat:nth-child(5){border:0}.stat:nth-child(4){border-left:1px solid var(--line)}
+  header>div{font-size:13px;gap:5px}header button{font-size:12px;padding:5px}
+  .hero .grow{min-width:100%}.event{gap:7px;flex-wrap:wrap}.event .grow{min-width:100px}
+  input{width:68px}#plot{height:210px}.control{gap:5px;font-size:12px}.control button{padding:5px 7px}
+  #tabs button{font-size:12px;padding:4px 6px}
+  .stat:last-child{grid-column:1/-1}
+}
+@page{size:A4;margin:12mm}
+@media print{
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body{background:white;font-size:11px}main,header>div{width:100%}
+  .box{margin-bottom:10px;padding:12px!important;break-inside:avoid}.scroll{overflow:visible}
+  .controls,#tabs,#tip,#selection,#cursor,dialog,header button{display:none!important}
+  .overview{grid-template-columns:repeat(5,1fr)}.stat{padding:0 6px}
+  .numbers{font-size:20px}h1{font-size:22px}.hero{padding:12px 0}
+  table,small,.muted,.sub,.stat>div:last-child{font-size:10px}td,th{padding:5px}
+  .event,tr{break-inside:avoid}#plot{height:188px}#eventbox{break-inside:auto}.jump{max-width:160px}
+}
+</style>
+</head>
+<body>
+<header><div>
+  <svg viewBox="0 0 36 36" width="31" height="31" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#122934"/><path d="M6 24V10l7 4a17 17 0 0 1 10 0l7-4v14a16 16 0 0 1-24 0" fill="#f7fbfa"/><path d="M8 21h6l2-4 3 8 3-6 2 2h4" stroke="#0a977d" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>
+  喵黑白手作性能测试工具箱 <span class="grow"></span><span class="badge" id="kind">本地报告</span>
+  <button id="print">打印 / 存为 PDF</button>
+</div></header>
+<main>
+  <div class="hero bar">
+    <div class="grow"><div class="caps">性能测试报告</div><h1 id="title"></h1>
+      <p id="device"></p><p class="sub" id="app"></p>
+    </div>
+    <div><div class="muted">测试时长</div><div id="duration" class="numbers"></div><p id="started" class="sub"></p></div>
+  </div>
+  <div id="warning" class="alert" hidden></div>
+  <section id="kpis" class="box overview"></section>
+  <section class="box">
+    <div class="bar">
+      <div class="pack"><h2>性能趋势</h2><span id="scope"></span></div>
+      <form id="range" class="pack control controls">
+        <label for="start">区间（秒）</label><input id="start" aria-label="起始秒数" type="number" min="0" step="any" required>
+        <span>–</span><input id="end" aria-label="结束秒数" type="number" min="0" step="any" required>
+        <button type="submit" class="primary">查看</button><button type="button" id="reset">全程</button>
+      </form>
+    </div>
+    <div id="tabs" class="controls"></div>
+    <div id="plot"><canvas aria-label="性能趋势图"></canvas><div id="cursor" hidden></div><div id="selection" hidden></div><div id="tip" hidden></div></div>
+    <div class="bar chartfoot"><span id="readout"></span><small class="controls">悬停查看数值，拖动曲线截取区间，双击恢复全程</small></div>
+  </section>
+  <section class="box" id="scenebox" hidden>
+    <div class="bar"><h2>场景对比</h2><small>按全程标记分段，点击场景名查看对应区间</small></div>
+    <div class="scroll"><table><thead><tr><th>场景</th><th>起止时间</th><th>平均 FPS</th><th>低帧占比</th><th>卡顿 / 严重</th><th>平均应用 CPU</th><th>峰值内存</th></tr></thead><tbody id="scenes"></tbody></table></div>
+  </section>
+  <section class="box" id="hotbox" hidden>
+    <div class="bar"><h2>异常回看</h2><small>全程优先列出严重卡顿、卡顿和低帧样本，点击时间查看前后 3 秒</small></div>
+    <div class="scroll"><table><thead><tr><th>时间</th><th>帧率</th><th>最长帧间隔</th><th>卡顿 / 严重</th><th>应用 CPU</th><th>整机 GPU</th><th>应用内存</th></tr></thead><tbody id="hotspots"></tbody></table></div>
+  </section>
+  <section class="box">
+    <div class="bar"><h2>指标统计</h2><span class="sub" id="samples"></span></div>
+    <div class="scroll"><table><thead><tr><th>指标</th><th>有效样本</th><th>均值</th><th>最小值</th><th>最大值</th><th>P50</th><th>P95</th><th>合计</th></tr></thead><tbody id="stats"></tbody></table></div>
+    <div class="facts" id="frames"></div>
+  </section>
+  <section class="box" id="eventbox" hidden>
+    <div class="bar"><h2>标记与截图</h2><small id="eventcount"></small></div><div id="events"></div>
+  </section>
+  <footer><strong>采集说明</strong>
+    <p id="reason"></p><p id="source"></p><p id="basis"></p><p id="method"></p>
+    <p id="notes"></p>
+    <p class="footnote" id="files"></p>
+  </footer>
+</main>
+<dialog id="zoom"><div class="bar"><span id="caption"></span><button id="close">关闭</button></div><img alt="原始截图" id="picture"></dialog>
+<script id="data" type="application/json" nonce="{{NONCE}}">{{PERF_DATA}}</script>
+<script nonce="{{NONCE}}">
+'use strict';
+const $=id=>document.getElementById(id);
+const {meta,rows,events,metrics}=JSON.parse($('data').textContent);
+const number=Number.isFinite, keys=Object.keys(metrics), duration=meta.duration;
+const chart=$('plot'), canvas=chart.querySelector('canvas'), ctx=canvas.getContext('2d');
+const isCount=key=>key==='jank'||key==='big_jank';
+const present=keys.filter(k=>rows.some(r=>number(r[k])));
+let metric=present[0]||'fps', range=[0,duration], selected=rows, marks=events, data=[], plotWidth=0, drag=null, exclusive=false;
+const fmt=(x,d=1,unit='')=>number(x)?x.toLocaleString('zh-CN',{maximumFractionDigits:d})+unit:'—';
+const time=(s,tenths=false)=>{
+  const ticks=Math.round(s*(tenths?10:1)), seconds=tenths?Math.floor(ticks/10):ticks;
+  const pad=n=>String(n).padStart(2,'0');
+  return (seconds>=3600?pad(Math.floor(seconds/3600))+':':'')+
+    pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)+(tenths?'.'+ticks%10:'');
+};
+function add(parent,tag,text,cls){
+  const el=document.createElement(tag);
+  if(text!=null)el.textContent=text;
+  if(cls)el.className=cls;
+  parent.append(el);return el;
+}
+function sum(a){return a.length?a.reduce((x,y)=>x+y,0):null}
+function avg(a){return a.length?sum(a)/a.length:null}
+function quantile(sorted,p){return sorted[Math.ceil(sorted.length*p)-1]}
+function values(items,key){return items.map(r=>r[key]).filter(number)}
+function low(a){return a.length?a.filter(x=>x<meta.target_fps*.9).length/a.length*100:null}
+function dot(el,key){const d=add(el,'i',null,'dot');d.style.setProperty('--dot',metrics[key][2]);el.prepend(d)}
+function renderStats(){
+  $('kpis').replaceChildren();$('stats').replaceChildren();$('frames').replaceChildren();
+  const stats={};
+  for(const key of keys){
+    const [label,unit]=metrics[key], a=values(selected,key).sort((x,y)=>x-y);
+    stats[key]=a;
+    const tr=add($('stats'),'tr');
+    const el=add(add(tr,'td'),a.length?'button':'span',label+' ('+unit+')',a.length?'jump':'muted');
+    dot(el,key);
+    if(a.length)el.onclick=()=>{choose(key);chart.scrollIntoView({block:'center'})};
+    add(tr,'td',a.length+' / '+selected.length);
+    for(const v of [avg(a),a[0],a.at(-1),quantile(a,.5),quantile(a,.95),isCount(key)?sum(a):null])add(tr,'td',fmt(v,2));
+  }
+  function stat(label,value,unit,desc){
+    const el=add($('kpis'),'div',null,'stat');
+    add(el,'div',label,'muted');add(el,'span',fmt(value,2),'numbers');add(el,'small',number(value)?unit:'');add(el,'div',desc);
+  }
+  stat('平均帧率',avg(stats.fps),'FPS','目标 '+fmt(meta.target_fps)+' FPS');
+  stat('低帧样本占比',low(stats.fps),'%','低于 '+fmt(meta.target_fps*.9,2)+' FPS');
+  stat('卡顿总计',sum(stats.jank),'次','其中严重卡顿 '+fmt(sum(stats.big_jank),0,' 次'));
+  stat('应用 CPU 均值',avg(stats.cpu),'%','峰值 '+fmt(stats.cpu.at(-1),2,'%'));
+  stat('应用内存峰值',stats.memory_mb.at(-1),'MiB','平均 '+fmt(avg(stats.memory_mb),1,' MiB'));
+  $('samples').textContent=(isFull()?'全程':'选定区间')+' · '+selected.length+' 个采样点';
+  const frames=selected.flatMap(r=>r.frames_ms||[]).sort((a,b)=>a-b);
+  if(frames.length){
+    for(const [label,v] of [['逐帧间隔',fmt(frames.length,0,' 条')],['P50',fmt(quantile(frames,.5),2,' ms')],['P95',fmt(quantile(frames,.95),2,' ms')],['P99',fmt(quantile(frames,.99),2,' ms')],['最长',fmt(frames.at(-1),2,' ms')]]){
+      add(add($('frames'),'span',label),'b',v);
+    }
+  }else $('frames').textContent='此区间没有逐帧时间数据，无法计算逐帧分位。';
+}
+function choose(key){
+  metric=key;
+  for(const button of $('tabs').children)button.setAttribute('aria-pressed',button.dataset.key===key);
+  data=selected.filter(r=>number(r[key]));
+  const [name,unit]=metrics[key], a=values(data,key);
+  $('readout').textContent=name+' · '+(isCount(key)?'合计 '+fmt(sum(a),0,' '+unit):'平均 '+fmt(avg(a),2,' '+unit))+'  ·  '+a.length+' 个有效样本'+(key==='fps'?'  ·  橙色虚线为低帧线 '+fmt(meta.target_fps*.9,2)+' FPS':'');
+  draw();
+}
+const left=53,right=26,topY=18,bottom=32;
+function draw(){
+  const w=chart.clientWidth,h=chart.clientHeight,dpr=Math.min(3,window.devicePixelRatio||1);
+  if(!w||!h)return;
+  canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+  const [start,end]=range,[name,unit,color]=metrics[metric];
+  plotWidth=Math.max(1,w-left-right);
+  const x=t=>left+(t-start)/Math.max(1e-8,end-start)*plotWidth;
+  const lowLine=metric==='fps'?meta.target_fps*.9:null;
+  const peak=data.reduce((mx,r)=>Math.max(mx,r[metric]),lowLine||1);
+  const trough=data.reduce((mn,r)=>Math.min(mn,r[metric]),0);
+  const step=Math.pow(10,Math.floor(Math.log10(peak-trough)))/2;
+  const high=Math.ceil(peak*1.08/step)*step;
+  const base=Math.floor(trough*1.08/step)*step;
+  const y=v=>h-bottom-(v-base)/(high-base)*(h-topY-bottom);
+  const line=(x1,y1,x2,y2,stroke,dash=[])=>{
+    ctx.beginPath();ctx.setLineDash(dash);ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();
+  };
+  ctx.font='12px Segoe UI,Microsoft YaHei UI,sans-serif';ctx.textAlign='right';ctx.fillStyle='#657983';
+  for(let i=0;i<=4;i++){
+    const a=base+(high-base)*i/4;
+    line(left,y(a),w-right,y(a),'#e1e9eb');ctx.fillText(fmt(a,2),left-9,y(a)+4,left-12);
+  }
+  ctx.textAlign='center';
+  const count=Math.max(1,Math.floor(plotWidth/100));
+  for(let i=0;i<=count;i++){
+    const t=start+(end-start)*i/count;
+    if(i>0&&start===end)break;
+    ctx.fillText(time(t,end-start<10),Math.min(x(t),w-31),h-9);
+  }
+  if(!data.length){
+    ctx.fillStyle='#566c76';ctx.fillText('该区间暂无有效数据',left+plotWidth/2,h/2);return;
+  }
+  if(lowLine)line(left,y(lowLine),w-right,y(lowLine),'#d3913f',[5,5]);
+  let next=left;
+  for(const e of marks)if(e.type==='mark'){
+    line(x(e.t),topY,x(e.t),h-bottom,'#9eb7bd',[3,5]);
+    if(x(e.t)>=next){
+      ctx.fillStyle='#4c636c';ctx.textAlign='left';
+      const title=e.label.length>11?e.label.slice(0,10)+'…':e.label;
+      const width=ctx.measureText(title).width;
+      const labelX=Math.min(x(e.t)+4,w-width-4);
+      if(labelX>=next){ctx.fillText(title,labelX,12);next=labelX+width+8}
+    }
+  }
+  ctx.setLineDash([]);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';ctx.fillStyle=color;
+  ctx.beginPath();
+  let last=null;
+  for(const r of selected){
+    const v=r[metric];if(!number(v)){last=null;continue}
+    const px=x(r.t),py=y(v);
+    if(isCount(metric)){
+      const width=Math.max(2,Math.min(24,plotWidth/Math.max(1,selected.length)*.65));
+      ctx.fillRect(px-width/2,py,width,Math.max(1,y(0)-py));
+    }else{
+      if(last===null||r.t-last>meta.interval*2.5){ctx.moveTo(px,py);ctx.lineTo(px+.01,py)}
+      else ctx.lineTo(px,py);
+      if(data.length<60){ctx.moveTo(px-1.5,py);ctx.lineTo(px+1.5,py);ctx.moveTo(px,py)}
+    }
+    last=r.t;
+  }
+  ctx.stroke();
+}
+function isFull(){return range[0]===0&&range[1]===duration&&!exclusive}
+function select(start,end,excludeEnd=false){
+  if(start>end||start<0||end>duration||!number(start)||!number(end))return;
+  range=[start,end];exclusive=excludeEnd;
+  const inside=r=>r.t>=start&&(exclusive?r.t<end:r.t<=end);
+  selected=rows.filter(inside);marks=events.filter(inside);
+  $('start').value=start;$('end').value=end;
+  $('scope').textContent=(isFull()?'全程':'选区')+'  '+time(start,true)+' – '+time(end,true)+(exclusive?'（不含终点）':'');
+  $('reset').disabled=isFull();clearTip();renderStats();choose(metric);renderEvents();
+}
+function clearTip(){$('tip').hidden=$('cursor').hidden=$('selection').hidden=true}
+function position(e){return Math.min(plotWidth,Math.max(0,e.clientX-chart.getBoundingClientRect().left-left))}
+function seconds(px){return range[0]+px/plotWidth*(range[1]-range[0])}
+chart.onpointerdown=e=>{
+  if(e.button!==0||!plotWidth)return;
+  drag=position(e);chart.setPointerCapture(e.pointerId);clearTip();
+};
+chart.onpointermove=e=>{
+  const px=position(e),t=seconds(px);
+  if(drag!==null){
+    $('selection').hidden=false;
+    $('selection').style.left=left+Math.min(px,drag)+'px';
+    $('selection').style.width=Math.abs(drag-px)+'px';return;
+  }
+  if(!data.length)return;
+  let lo=0,hi=data.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(data[mid].t<t)lo=mid+1;else hi=mid}
+  const r=lo>0&&Math.abs(data[lo-1].t-t)<Math.abs(data[lo].t-t)?data[lo-1]:data[lo];
+  const tip=$('tip'),at=left+(r.t-range[0])/Math.max(1e-8,range[1]-range[0])*plotWidth;
+  $('cursor').hidden=tip.hidden=false;$('cursor').style.left=at+'px';
+  tip.style.left=Math.max(0,at+(at+214>chart.clientWidth?-211:11))+'px';tip.replaceChildren();
+  add(tip,'b',time(r.t,true)+'  ·  '+fmt(r.t,3)+' s');
+  for(const k of new Set([metric,'fps','cpu','memory_mb','jank','big_jank','gpu','temperature'])){
+    if(number(r[k]))add(add(tip,'div',metrics[k][0]),'span',fmt(r[k],2,' '+metrics[k][1]));
+  }
+};
+chart.onpointerup=e=>{
+  if(drag===null)return;
+  const from=drag,to=position(e);drag=null;clearTip();
+  if(Math.abs(from-to)>5){
+    const a=seconds(Math.min(from,to)),b=seconds(Math.max(from,to));
+    select(Math.max(range[0],Math.floor(a*1000)/1000),Math.min(range[1],Math.ceil(b*1000)/1000));
+  }
+};
+chart.onpointercancel=()=>{drag=null;clearTip()};chart.onpointerleave=()=>{if(drag===null)clearTip()};
+$('reset').onclick=chart.ondblclick=()=>select(0,duration);
+$('range').onsubmit=e=>{
+  e.preventDefault();
+  const a=$('start').valueAsNumber,b=$('end').valueAsNumber;
+  if(a>b){$('end').setCustomValidity('结束时间不能早于起始时间');$('end').reportValidity();return}
+  select(a,b);
+};
+$('range').oninput=()=>$('end').setCustomValidity('');
+function renderScenes(){
+  const scenes=events.filter(e=>e.type==='mark');
+  if(!scenes.length)return;
+  $('scenebox').hidden=false;
+  if(scenes[0].t>0)scenes.unshift({t:0,label:'首次标记前'});
+  let offset=0;
+  scenes.forEach((e,i)=>{
+    const last=i===scenes.length-1, end=last?duration:scenes[i+1].t;
+    const start=offset;
+    while(offset<rows.length&&(last||rows[offset].t<end))offset++;
+    const items=rows.slice(start,offset),fps=values(items,'fps'),memory=values(items,'memory_mb');
+    const tr=add($('scenes'),'tr'),button=add(add(tr,'td'),'button',e.label||'未命名场景','jump');
+    button.onclick=()=>{select(e.t,end,!last);$('kpis').scrollIntoView({block:'start'})};
+    for(const v of [time(e.t,true)+' – '+time(end,true),fmt(avg(fps),2),fmt(low(fps),1,'%'),
+      fmt(sum(values(items,'jank')),0)+' / '+fmt(sum(values(items,'big_jank')),0),fmt(avg(values(items,'cpu')),2,'%'),
+      fmt(memory.length?memory.reduce((a,b)=>Math.max(a,b)):null,1,' MiB')])add(tr,'td',v);
+  });
+}
+function renderHotspots(){
+  const candidates=rows.filter(r=>r.jank>0||r.big_jank>0||r.fps<meta.target_fps*.9);
+  candidates.sort((a,b)=>(b.big_jank||0)-(a.big_jank||0)||(b.jank||0)-(a.jank||0)||(a.fps??Infinity)-(b.fps??Infinity));
+  const picks=[];
+  for(const r of candidates){
+    if(picks.some(p=>Math.abs(r.t-p.t)<6))continue;
+    picks.push(r);
+    if(picks.length===5)break;
+  }
+  $('hotbox').hidden=!picks.length;
+  for(const r of picks){
+    const tr=add($('hotspots'),'tr'),button=add(add(tr,'td'),'button',time(r.t,true),'jump');
+    button.onclick=()=>{
+      select(Math.max(0,r.t-3),Math.min(duration,r.t+3));
+      choose(number(r.fps)?'fps':number(r.jank)?'jank':'big_jank');
+      $('kpis').scrollIntoView({block:'start'});
+    };
+    const longest=r.frames_ms?.reduce((a,b)=>Math.max(a,b));
+    for(const v of [fmt(r.fps,2,' FPS'),fmt(longest,2,' ms'),fmt(r.jank,0)+' / '+fmt(r.big_jank,0),
+      fmt(r.cpu,2,'%'),fmt(r.gpu,2,'%'),fmt(r.memory_mb,1,' MiB')])add(tr,'td',v);
+  }
+}
+function renderEvents(){
+  $('eventbox').hidden=!events.length;$('events').replaceChildren();
+  $('eventcount').textContent=(isFull()?'全程':'选定区间')+' · '+marks.length+' 条记录';
+  const names={mark:'标记',shot:'截图',pause:'暂停',resume:'继续',error:'异常'};
+  for(const e of marks){
+    const el=add($('events'),'div',null,'event');
+    add(el,'time',time(e.t,true));add(el,'span',Object.hasOwn(names,e.type)?names[e.type]:'记录',e.type==='error'?'badge demo':'badge');
+    add(el,'span',e.label,'grow');
+    if(e.image){
+      const b=add(el,'button'),img=add(b,'img');img.loading='lazy';img.alt='放大截图';img.src=e.image;
+      b.onclick=()=>{$('picture').src=e.image;$('caption').textContent=time(e.t,true)+'  '+e.label;$('zoom').showModal()};
+    }else if(e.type==='shot')add(el,'span','未嵌入截图','muted');
+  }
+}
+$('close').onclick=()=>$('zoom').close();
+$('print').onclick=()=>window.print();
+$('start').max=$('end').max=duration;
+$('title').textContent=meta.title||'移动端性能测试';document.title=$('title').textContent+' · 性能测试报告';
+$('device').textContent=[meta.device,meta.platform,meta.version].filter(Boolean).join('  ·  ');
+$('app').textContent=meta.app_id;$('duration').textContent=time(duration,true);$('started').textContent=meta.started;
+if(meta.demo||meta.platform==='演示'){$('kind').textContent='演示数据 · 非真机';$('kind').classList.add('demo')}
+if(!present.length||!present.includes('fps')){
+  $('warning').hidden=false;
+  $('warning').textContent=(!present.length?'本次没有采集到有效指标。':'本次未获取到帧率，无法判断流畅度。')+' '+meta.reason;
+}
+for(const k of present){
+  const button=add($('tabs'),'button',metrics[k][0]);dot(button,k);button.dataset.key=k;button.onclick=()=>choose(k);
+}
+$('reason').textContent=(meta.tool_version?'工具版本 '+meta.tool_version+' · ':'')+'设定间隔 '+fmt(meta.interval,3)+' s · 全程 '+rows.length+' 个采样点'+(meta.reason?' · '+meta.reason:'');
+const unique=k=>Array.from(new Set(rows.map(r=>r[k]).filter(Boolean)));
+$('source').textContent='数据来源：'+(unique('source').join('、')||'未记录')+'。';
+$('basis').textContent=meta.demo||meta.platform==='演示'?'本报告仅用于预览功能，所有性能数据均为模拟值。':
+  meta.platform.toLowerCase()==='ios'?'iOS 帧率来自整屏 Core Animation，GPU 为整机读数。应用 CPU 按整机核数归一，内存取主进程 physFootprint，网络为主进程收发速率。电池温度和电量约每 4 秒更新一次。未提供逐帧数据和卡顿次数。':
+  'Android 应用 CPU 以整机算力为基准，内存为主进程 PSS。网络为整机读数。gfxinfo 仅覆盖部分渲染路径，可能缺失游戏帧。卡顿指帧间隔同时超过前 3 帧均值的 2 倍及 83.33 ms，其中超过 125 ms 的计入严重卡顿。';
+$('method').textContent='均值按有效采样点等权计算。低帧占比为低于目标帧率 90% 的有效帧率样本比例。分位数按升序取最近秩。逐帧统计按所属样本的时间归入区间。空缺表示无读数，不计作 0。';
+const notes=unique('note');$('notes').textContent=notes.length?'采集备注：'+notes.slice(0,5).join('；')+(notes.length>5?'（完整备注见 samples.csv）':''):'';
+$('files').textContent='离线报告，无须联网。原始数据位于同目录的 samples.csv、events.csv'+(rows.some(r=>r.frames_ms)?'、frames.csv':'')+'。'+(events.some(e=>e.image)?'本文件含截图，分享前请检查敏感内容。':'');
+renderScenes();renderHotspots();select(0,duration);
+new ResizeObserver(draw).observe(chart);window.onbeforeprint=draw;window.onafterprint=draw;
+</script>
+</body>
+</html>
